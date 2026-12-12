@@ -2,7 +2,7 @@
 
 const {
   buildAttackPile, buildBuildPile, buildWildPile,
-  drawStartingHand, buildStartingShields, MATCHUP, WILD_DEFS, makeEq,
+  drawStartingHand, buildStartingShields, MATCHUP, WILD_DEFS, makeEq, makeWildEq, makeStarterSub, cleanDiff,
 } = require('./cardData');
 const WILD_EFFECTS = require('./wildEffects');
 const { bossFor, makeBossEq } = require('./boss');
@@ -21,7 +21,7 @@ class GameState {
     this.winner       = null;
 
     // Per-player difficulty (affects equations generated during the game)
-    this.difficulty = { p1: room.p1Diff || 1, p2: room.p2Diff || 1 };
+    this.difficulty = { p1: cleanDiff(room.p1Diff), p2: cleanDiff(room.p2Diff) };
 
     this.activeEffects = {
       p1: { doublePower: false, noMath: false, extraTurn: false },
@@ -133,19 +133,32 @@ class GameState {
     if (card && this.isSolo) {
       // Solo: the boss sets the math, the stars only set the timer
       const lvl = this.boss.level;
-      if (card.type === 'attack' || card.type === 'build') Object.assign(card, makeBossEq(lvl, card.type));
+      if (card.type === 'attack' || card.type === 'build') Object.assign(card, this._bossEq(card.type));
       if (card.type === 'wild') {
-        const draw = makeBossEq(lvl, 'wild'), resolve = makeBossEq(lvl, 'wild');
+        const draw = this._bossEq('wild'), resolve = this._bossEq('wild');
         Object.assign(card, { drawEq: draw.eq, drawAnswer: draw.answer, resolveEq: resolve.eq, resolveAnswer: resolve.answer });
       }
       return card;
     }
     if (card && (card.type === 'attack' || card.type === 'build')) {
-      const { eq, answer } = makeEq(this.difficulty[playerId] || 1);
+      const { eq, answer } = makeEq(this.difficulty[playerId]);
       card.eq = eq;
       card.answer = answer;
     }
+    if (card && card.type === 'wild') {
+      // Wild piles are shared, so always re-roll: starter = subtraction, everyone else = 2×
+      const lvl = this.difficulty[playerId];
+      const draw = makeWildEq(lvl), resolve = makeWildEq(lvl);
+      Object.assign(card, { drawEq: draw.eq, drawAnswer: draw.answer, resolveEq: resolve.eq, resolveAnswer: resolve.answer });
+    }
     return card;
+  }
+
+  // Solo math: the kaiju sets it, except at 0★ (starter) where it's always
+  // simple addition, and subtraction for wild cards.
+  _bossEq(kind) {
+    if (this.difficulty.p1 === 0) return kind === 'wild' ? makeStarterSub() : makeEq(0);
+    return makeBossEq(this.boss.level, kind);
   }
 
   handSpace(playerId) {
@@ -263,7 +276,7 @@ class GameState {
     const action = pileType === 'wild' ? 'wild_draw' : 'shop_draw';
     // Solo: buying an attack/build card has its own problem; the card keeps its own for playing
     if (this.isSolo && action === 'shop_draw') {
-      const buy = makeBossEq(this.boss.level, 'buy');
+      const buy = this._bossEq('buy');
       this._pending = { playerId, action, pileType, card, buyAnswer: buy.answer };
       return { mathChallenge: { card: { ...card, ...buy }, action, context: {} } };
     }
@@ -561,7 +574,7 @@ class GameState {
     }
     const top = this.peekPile(pileType);
     // Raid math: mostly the boss's wild math, now and then an easier one
-    const card = { ...top, ...makeBossEq(b.level, 'raid') };
+    const card = { ...top, ...this._bossEq('raid') };
     this._pending = { playerId: 'p1', action: 'raid', pileType, card };
     return {
       type: 'info',

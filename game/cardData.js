@@ -9,9 +9,18 @@ let cardSeq = 0;
 function nextId(prefix) { return `${prefix}_${++cardSeq}`; }
 
 // ─── Equation generators by difficulty ───────────────────────────────────────
-// difficulty: 1-2 = easy (same math; 2 adds a timer), 3 = medium, 4 = hard, 5 = expert
+// difficulty: 0 = starter, 1-2 = easy (same math; 2 adds a timer), 3 = medium, 4 = hard, 5 = expert
+function cleanDiff(difficulty) {
+  const n = Number(difficulty);
+  return Number.isFinite(n) ? Math.min(5, Math.max(0, Math.round(n))) : 1;
+}
+
 function makeEq(difficulty) {
-  const d = Math.min(5, Math.max(1, Number(difficulty) || 1));
+  const d = cleanDiff(difficulty);
+  if (d === 0) {
+    const a = rand(1, 5), b = rand(1, 5);
+    return { eq: `${a}+${b}`, answer: a + b };
+  }
   if (d <= 2) {
     const a = rand(1, 9), b = rand(1, 9);
     return { eq: `${a}+${b}`, answer: a + b };
@@ -38,8 +47,15 @@ function makeEq(difficulty) {
   return { eq: `${a}−${b}`, answer: a - b };
 }
 
-// Wild equations always use 2× (physical card style)
-function makeWildEq() {
+// Starter (0★) wild problems: subtraction within 10, never below zero
+function makeStarterSub() {
+  const a = rand(2, 10), b = rand(1, Math.min(5, a));
+  return { eq: `${a}−${b}`, answer: a - b };
+}
+
+// Wild equations use 2× (physical card style); starter players get subtraction
+function makeWildEq(difficulty) {
+  if (difficulty !== undefined && cleanDiff(difficulty) === 0) return makeStarterSub();
   const b = rand(1, 9);
   return { eq: `2×${b}`, answer: 2 * b };
 }
@@ -135,4 +151,7 @@ module.exports = {
   MATCHUP,
   WILD_DEFS,
   makeEq,
+  makeWildEq,
+  makeStarterSub,
+  cleanDiff,
 };

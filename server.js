@@ -34,6 +34,7 @@ app.use(express.static(path.join(__dirname, 'public'), {
 const MOODS = ['normal', 'attack', 'correct', 'wrong', 'worried', 'shopping'];
 const GameState = require('./game/GameState');
 const { chooseMove } = require('./game/boss');
+const { cleanDiff } = require('./game/cardData');
 const cleanAvatar = a => (typeof a === 'string' && /^avatar\d{1,2}$/.test(a)) ? a : 'avatar1';
 
 // ─── Room state ───────────────────────────────────────────────────────────────
@@ -86,7 +87,7 @@ io.on('connection', (socket) => {
       p2: null,
       p1Name: name || 'Player 1',
       p2Name: null,
-      p1Diff: difficulty || 1,
+      p1Diff: cleanDiff(difficulty),
       p2Diff: 1,
       p1Avatar: cleanAvatar(avatar),
       p2Avatar: 'avatar1',
@@ -126,7 +127,7 @@ io.on('connection', (socket) => {
 
     room.p2 = socket.id;
     room.p2Name = name || 'Player 2';
-    room.p2Diff = difficulty || 1;
+    room.p2Diff = cleanDiff(difficulty);
     room.p2Avatar = cleanAvatar(avatar);
 
     socket.join(code);
@@ -167,7 +168,7 @@ io.on('connection', (socket) => {
       p2: null,
       p1Name: name || 'Player 1',
       p2Name: null,
-      p1Diff: Math.min(5, Math.max(1, Number(difficulty) || 1)),
+      p1Diff: cleanDiff(difficulty),
       p2Diff: 1,
       p1Avatar: cleanAvatar(avatar),
       p2Avatar: 'avatar1',
@@ -304,8 +305,8 @@ io.on('connection', (socket) => {
     const code = socket.roomCode;
     const room = rooms.get(code);
     if (!room) return;
-    if (socket.playerId === 'p1') room.p1Diff = difficulty;
-    if (socket.playerId === 'p2') room.p2Diff = difficulty;
+    if (socket.playerId === 'p1') room.p1Diff = cleanDiff(difficulty);
+    if (socket.playerId === 'p2') room.p2Diff = cleanDiff(difficulty);
     // Reflect back to both if in lobby
     if (!room.state) {
       io.to(code).emit('lobby_state', {

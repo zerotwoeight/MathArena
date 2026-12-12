@@ -196,6 +196,11 @@ html, body {
   transition: filter 0.15s, transform 0.15s;
 }
 .diff-star.on { filter: none; transform: scale(1.08); }
+/* 0★ Starter (younger kids): a chick, set apart from the stars */
+.diff-starter {
+  padding-right: clamp(8px, 2.4vw, 14px);
+  border-right: 2px solid var(--rim);
+}
 .diff-level {
   font-family: 'Cinzel', serif;
   font-size: var(--fs-sm);

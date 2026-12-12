@@ -53,6 +53,7 @@
       <div class="diff-wrap">
         <div class="diff-label">Difficulty</div>
         <div class="diff-stars" id="host-diff-stars">
+          <div class="diff-star diff-starter" data-v="0" title="Starter">🐣</div>
           <div class="diff-star on" data-v="1">⭐</div>
           <div class="diff-star"    data-v="2">⭐</div>
           <div class="diff-star"    data-v="3">⭐</div>
@@ -77,6 +78,7 @@
       <div class="diff-wrap">
         <div class="diff-label">Difficulty</div>
         <div class="diff-stars" id="solo-diff-stars">
+          <div class="diff-star diff-starter" data-v="0" title="Starter">🐣</div>
           <div class="diff-star on" data-v="1">⭐</div>
           <div class="diff-star"    data-v="2">⭐</div>
           <div class="diff-star"    data-v="3">⭐</div>
@@ -133,6 +135,7 @@
       <div class="diff-wrap">
         <div class="diff-label">Difficulty</div>
         <div class="diff-stars" id="client-diff-stars">
+          <div class="diff-star diff-starter" data-v="0" title="Starter">🐣</div>
           <div class="diff-star on" data-v="1">⭐</div>
           <div class="diff-star"    data-v="2">⭐</div>
           <div class="diff-star"    data-v="3">⭐</div>
@@ -317,7 +320,7 @@
 <script>
 // ─── State ──────────────────────────────────────────────────────────────────
 // Version: bump this AND "version" in package.json together.
-const CLIENT_VERSION = '1.8.0';
+const CLIENT_VERSION = '1.9.0';
 const socket = io();
 let myPlayerId = null;
 let myDifficulty = 1;
@@ -1151,11 +1154,11 @@ function toast(message, type = 'info') {
 }
 
 // ─── Difficulty stars ────────────────────────────────────────────────────────
-const DIFF_LABELS = ['', 'Easy: No timer', 'Easy+: 20 seconds', 'Medium: 15 seconds', 'Hard: 10 seconds', 'Expert: 5 seconds'];
+const DIFF_LABELS = ['Starter: No timer', 'Easy: No timer', 'Easy+: 20 seconds', 'Medium: 15 seconds', 'Hard: 10 seconds', 'Expert: 5 seconds'];
 const DIFF_SECONDS = [0, 0, 20, 15, 10, 5];
 // Solo vs Kaiju has its own, more forgiving timers (same problems per star)
-const SOLO_LABELS  = ['', 'Easy: 20 seconds', 'Easy+: 15 seconds', 'Medium: 15 seconds', 'Hard: 10 seconds', 'Expert: 10 seconds'];
-const SOLO_SECONDS = [0, 20, 15, 15, 10, 10];
+const SOLO_LABELS  = ['Starter: No timer, raids 30 seconds', 'Easy: 20 seconds', 'Easy+: 15 seconds', 'Medium: 15 seconds', 'Hard: 10 seconds', 'Expert: 10 seconds'];
+const SOLO_SECONDS = [30, 20, 15, 15, 10, 10];
 
 function initDiffStars(wrapId, labelId, onChange, labels = DIFF_LABELS) {
   const wrap = document.getElementById(wrapId);
@@ -1164,7 +1167,10 @@ function initDiffStars(wrapId, labelId, onChange, labels = DIFF_LABELS) {
   wrap.querySelectorAll('.diff-star').forEach(star => {
     star.addEventListener('click', () => {
       current = Number(star.dataset.v);
-      wrap.querySelectorAll('.diff-star').forEach(s => s.classList.toggle('on', Number(s.dataset.v) <= current));
+      wrap.querySelectorAll('.diff-star').forEach(s => {
+        const v = Number(s.dataset.v);
+        s.classList.toggle('on', v === 0 ? current === 0 : v <= current);
+      });
       label.textContent = labels[current];
       onChange(current);
     });
@@ -2350,7 +2356,7 @@ function showMathChallenge(challenge) {
     mc.innerHTML = card.type === 'wild'
       ? cardFace('back', { tone: 'wld', eq: card.eq, name: 'Wild' })
       : faceForCard(card);
-    startTimer('timer-bar', 'timer-wrap');
+    startTimer('timer-bar', 'timer-wrap', 'raid');
     showScreen('s-math');
     introMathCard(document.getElementById('s-math'), 'flip');
     document.getElementById('math-answer').value = '';
@@ -2366,14 +2372,15 @@ function showMathChallenge(challenge) {
   document.getElementById('math-answer').value = '';
 }
 
-function startTimer(barId, wrapId) {
+function startTimer(barId, wrapId, action) {
   stopTimer();
   if (oppAway) return; // paused; restarted when they're back
   const bar = document.getElementById(barId);
   const wrap = document.getElementById(wrapId);
 
   const solo = gameState?.mode === 'solo';
-  if (!solo && myDifficulty === 1) {
+  // No timer: versus 0★/1★, and solo 0★ except kaiju raids (30 s)
+  if ((!solo && myDifficulty <= 1) || (solo && myDifficulty === 0 && action !== 'raid')) {
     wrap.style.display = 'none';
     return;
   }
